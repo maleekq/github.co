@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manajemen Angkutan Batu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Library untuk Ekspor Excel & PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif
+        }
+        .page-section {
+            display: none;
+        }
+        .page-section.active {
+            display: block;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        .modal {
+            display: none;
+        }
+        .modal.open {
+            display: flex;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Modal Konfirmasi Hapus -->
+    <div id="delete-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 items-center justify-center">
+        <div class="relative p-5 border w-96 shadow-lg rounded-xl bg-white mx-auto">
+            <h3 class="text-lg font-bold mb-4">Konfirmasi Penghapusan</h3>
+            <p id="delete-modal-text" class="mb-6">Apakah Anda yakin ingin menghapus data ini?</p>
+            <div class="flex justify-end space-x-4">
+                <button id="delete-modal-cancel" class="px-4 py-2 bg-gray-300 rounded-md hover:bg-gray-400 transition-colors">Batal</button>
+                <button id="delete-modal-confirm" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pesan -->
+    <div id="message-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 items-center justify-center">
+        <div class="relative p-5 border w-96 shadow-lg rounded-xl bg-white mx-auto">
+            <h3 class="text-lg font-bold mb-4">Pesan</h3>
+            <p id="message-modal-text" class="mb-6"></p>
+            <div class="flex justify-end">
+                <button id="message-modal-close" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <!-- Sidebar/Navigasi -->
+        <nav class="bg-gray-800 text-white w-full md:w-64 p-4 md:p-6 flex-shrink-0">
+            <h1 class="text-2xl font-bold mb-8 text-center">Angkutan Batu</h1>
+            <ul class="space-y-4">
+                <li><a href="#" class="nav-link flex items-center p-3 rounded-lg hover:bg-gray-700 transition duration-200" data-page="dashboard"><i class="fas fa-chart-pie w-6 mr-3"></i> Dasbor</a></li>
+                <li><a href="#" class="nav-link flex items-center p-3 rounded-lg hover:bg-gray-700 transition duration-200" data-page="input-data"><i class="fas fa-edit w-6 mr-3"></i> Input Data</a></li>
+                <li><a href="#" class="nav-link flex items-center p-3 rounded-lg hover:bg-gray-700 transition duration-200" data-page="laporan"><i class="fas fa-file-alt w-6 mr-3"></i> Laporan</a></li>
+                <li><a href="#" class="nav-link flex items-center p-3 rounded-lg hover:bg-gray-700 transition duration-200" data-page="data-management"><i class="fas fa-database w-6 mr-3"></i> Manajemen Data</a></li>
+            </ul>
+        </nav>
+
+        <!-- Konten Utama -->
+        <main class="flex-1 p-4 md:p-8 overflow-auto">
+            
+            <!-- Halaman Dasbor -->
+            <section id="dashboard" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Dasbor</h2>
+                <div id="dashboard-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-md flex items-center">
+                        <i class="fas fa-truck text-4xl text-blue-500 mr-4"></i>
+                        <div>
+                            <p class="text-gray-500">Total Pengiriman</p>
+                            <p id="total-pengiriman" class="text-2xl font-bold">0</p>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-xl shadow-md flex items-center">
+                        <i class="fas fa-weight-hanging text-4xl text-green-500 mr-4"></i>
+                        <div>
+                            <p class="text-gray-500">Total Tonase</p>
+                            <p id="total-tonase" class="text-2xl font-bold">0 Ton</p>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-xl shadow-md flex items-center">
+                        <i class="fas fa-cube text-4xl text-yellow-500 mr-4"></i>
+                        <div>
+                            <p class="text-gray-500">Total Kubikasi</p>
+                            <p id="total-kubikasi" class="text-2xl font-bold">0 m³</p>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-xl shadow-md flex items-center">
+                        <i class="fas fa-dollar-sign text-4xl text-red-500 mr-4"></i>
+                        <div>
+                            <p class="text-gray-500">Total Biaya</p>
+                            <p id="total-biaya" class="text-2xl font-bold">Rp 0</p>
+                        </div>
+                    </div>
+                </div>
+                <div id="dashboard-details" class="mt-8 bg-white p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-bold mb-4">Rincian per Jenis Material</h3>
+                    <div id="material-summary-container" class="space-y-4">
+                        <p class="text-gray-500">Belum ada data pengiriman.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Halaman Input Data -->
+            <section id="input-data" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Input Data Pengiriman</h2>
+                <div class="bg-white p-8 rounded-xl shadow-md">
+                    <form id="shipment-form" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <input type="hidden" id="shipment-id">
+                        
+                        <div>
+                            <label for="no-polisi" class="block text-sm font-medium text-gray-700 mb-1">No. Polisi</label>
+                            <select id="no-polisi" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required></select>
+                        </div>
+                        <div>
+                            <label for="supir" class="block text-sm font-medium text-gray-700 mb-1">Nama Supir</label>
+                            <select id="supir" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required></select>
+                        </div>
+                        <div>
+                            <label for="asal" class="block text-sm font-medium text-gray-700 mb-1">Asal Barang</label>
+                            <select id="asal" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required></select>
+                        </div>
+                        <div>
+                            <label for="tujuan" class="block text-sm font-medium text-gray-700 mb-1">Tujuan</label>
+                            <select id="tujuan" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required></select>
+                        </div>
+                        <div>
+                            <label for="jenis-material" class="block text-sm font-medium text-gray-700 mb-1">Jenis Material</label>
+                            <select id="jenis-material" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required></select>
+                         </div>
+                         <div>
+                            <label for="tonase" class="block text-sm font-medium text-gray-700 mb-1">Tonase (Ton)</label>
+                            <input type="number" step="0.01" id="tonase" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="kubikasi-muat" class="block text-sm font-medium text-gray-700 mb-1">Kubikasi Muat (m³)</label>
+                            <input type="number" step="0.01" id="kubikasi-muat" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                         <div>
+                            <label for="kubikasi-bongkar" class="block text-sm font-medium text-gray-700 mb-1">Kubikasi Bongkar (m³)</label>
+                            <input type="number" step="0.01" id="kubikasi-bongkar" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="tgl-muat" class="block text-sm font-medium text-gray-700 mb-1">Tgl Muat</label>
+                            <input type="datetime-local" id="tgl-muat" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="tgl-bongkar" class="block text-sm font-medium text-gray-700 mb-1">Tgl Bongkar</label>
+                            <input type="datetime-local" id="tgl-bongkar" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="harga-angkutan" class="block text-sm font-medium text-gray-700 mb-1">Harga Angkutan</label>
+                            <input type="number" id="harga-angkutan" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="harga-material" class="block text-sm font-medium text-gray-700 mb-1">Harga Material</label>
+                            <input type="number" id="harga-material" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end space-x-4">
+                             <button type="button" id="clear-form-btn" class="px-6 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition duration-200">Batal</button>
+                            <button type="submit" id="save-update-btn" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Simpan</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Halaman Laporan -->
+            <section id="laporan" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Laporan Pengiriman</h2>
+                <!-- Filter Laporan -->
+                <div class="bg-white p-6 rounded-xl shadow-md mb-6">
+                    <h3 class="text-xl font-bold mb-4">Filter Laporan</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label for="filter-tgl-awal" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Awal</label>
+                            <input type="datetime-local" id="filter-tgl-awal" class="w-full p-2 border border-gray-300 rounded-md">
+                        </div>
+                        <div>
+                            <label for="filter-tgl-akhir" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Akhir</label>
+                            <input type="datetime-local" id="filter-tgl-akhir" class="w-full p-2 border border-gray-300 rounded-md">
+                        </div>
+                        <div>
+                            <label for="filter-jenis-material" class="block text-sm font-medium text-gray-700 mb-1">Jenis Material</label>
+                            <select id="filter-jenis-material" class="w-full p-2 border border-gray-300 rounded-md"></select>
+                        </div>
+                        <div>
+                            <label for="filter-tujuan" class="block text-sm font-medium text-gray-700 mb-1">Tujuan</label>
+                            <select id="filter-tujuan" class="w-full p-2 border border-gray-300 rounded-md"></select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end space-x-4 mt-4">
+                        <button id="reset-filter-btn" class="px-6 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition duration-200">Reset Filter</button>
+                        <button id="apply-filter-btn" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Terapkan Filter</button>
+                    </div>
+                </div>
+
+                <!-- Search Input -->
+                <div class="bg-white p-4 rounded-xl shadow-md mb-6">
+                    <label for="search-input" class="block text-sm font-medium text-gray-700 mb-1">Cari Laporan (No. Polisi, Supir, Jenis Material)</label>
+                    <input type="text" id="search-input" placeholder="Ketik kata kunci..." class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <div id="laporan-container" class="space-y-8">
+                    <p class="text-gray-500 bg-white p-6 rounded-xl shadow-md">Belum ada data untuk ditampilkan. Silakan input data terlebih dahulu.</p>
+                </div>
+            </section>
+
+            <!-- Halaman Manajemen Data -->
+            <section id="data-management" class="page-section">
+                <h2 class="text-3xl font-bold mb-6">Manajemen Data</h2>
+                
+                <!-- Tab Buttons -->
+                <div class="flex border-b border-gray-200 mb-6">
+                    <button class="tab-button py-2 px-4 text-sm font-medium text-gray-600 hover:text-blue-600 hover:border-blue-600 border-b-2 border-transparent transition duration-200 active-tab" data-tab="no-polisi">No. Polisi</button>
+                    <button class="tab-button py-2 px-4 text-sm font-medium text-gray-600 hover:text-blue-600 hover:border-blue-600 border-b-2 border-transparent transition duration-200" data-tab="supir">Nama Supir</button>
+                    <button class="tab-button py-2 px-4 text-sm font-medium text-gray-600 hover:text-blue-600 hover:border-blue-600 border-b-2 border-transparent transition duration-200" data-tab="material">Jenis Material</button>
+                    <button class="tab-button py-2 px-4 text-sm font-medium text-gray-600 hover:text-blue-600 hover:border-blue-600 border-b-2 border-transparent transition duration-200" data-tab="asal">Asal Barang</button>
+                    <button class="tab-button py-2 px-4 text-sm font-medium text-gray-600 hover:text-blue-600 hover:border-blue-600 border-b-2 border-transparent transition duration-200" data-tab="tujuan">Tujuan</button>
+                </div>
+
+                <!-- Kelola No. Polisi -->
+                <div id="tab-no-polisi" class="tab-content active p-8 rounded-xl shadow-md bg-white">
+                    <h3 class="text-xl font-bold mb-4">Kelola No. Polisi</h3>
+                    <form id="no-polisi-form" class="flex items-center space-x-4 mb-6">
+                        <input type="text" id="no-polisi-input" placeholder="Masukkan No. Polisi" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Tambah</button>
+                    </form>
+                    <div class="space-y-2" id="no-polisi-list">
+                        <!-- List No. Polisi akan diisi oleh JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Kelola Nama Supir -->
+                <div id="tab-supir" class="tab-content p-8 rounded-xl shadow-md bg-white">
+                    <h3 class="text-xl font-bold mb-4">Kelola Nama Supir</h3>
+                    <form id="supir-form" class="flex items-center space-x-4 mb-6">
+                        <input type="text" id="supir-input" placeholder="Masukkan nama supir" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Tambah</button>
+                    </form>
+                    <div class="space-y-2" id="supir-list">
+                        <!-- List supir akan diisi oleh JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Kelola Jenis Material -->
+                <div id="tab-material" class="tab-content p-8 rounded-xl shadow-md bg-white">
+                    <h3 class="text-xl font-bold mb-4">Kelola Jenis Material</h3>
+                    <form id="material-form" class="flex items-center space-x-4 mb-6">
+                        <input type="text" id="material-input" placeholder="Masukkan jenis material" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Tambah</button>
+                    </form>
+                    <div class="space-y-2" id="material-list">
+                        <!-- List jenis material akan diisi oleh JavaScript -->
+                    </div>
+                </div>
+                
+                <!-- Kelola Asal Barang -->
+                <div id="tab-asal" class="tab-content p-8 rounded-xl shadow-md bg-white">
+                    <h3 class="text-xl font-bold mb-4">Kelola Asal Barang</h3>
+                    <form id="asal-form" class="flex items-center space-x-4 mb-6">
+                        <input type="text" id="asal-input" placeholder="Masukkan nama asal barang" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Tambah</button>
+                    </form>
+                    <div class="space-y-2" id="asal-list">
+                        <!-- List asal barang akan diisi oleh JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Kelola Tujuan -->
+                <div id="tab-tujuan" class="tab-content p-8 rounded-xl shadow-md bg-white">
+                    <h3 class="text-xl font-bold mb-4">Kelola Tujuan</h3>
+                    <form id="tujuan-form" class="flex items-center space-x-4 mb-6">
+                        <input type="text" id="tujuan-input" placeholder="Masukkan nama tujuan" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition duration-200">Tambah</button>
+                    </form>
+                    <div class="space-y-2" id="tujuan-list">
+                        <!-- List tujuan akan diisi oleh JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- STATE MANAGEMENT ---
+            let shipments = JSON.parse(localStorage.getItem('angkutanBatu_shipments')) || [];
+            let origins = JSON.parse(localStorage.getItem('angkutanBatu_origins')) || [];
+            let destinations = JSON.parse(localStorage.getItem('angkutanBatu_destinations')) || [];
+            let policeNumbers = JSON.parse(localStorage.getItem('angkutanBatu_policeNumbers')) || [];
+            let drivers = JSON.parse(localStorage.getItem('angkutanBatu_drivers')) || [];
+            let materials = JSON.parse(localStorage.getItem('angkutanBatu_materials')) || [];
+
+            // --- UI ELEMENTS ---
+            const navLinks = document.querySelectorAll('.nav-link');
+            const pageSections = document.querySelectorAll('.page-section');
+            const shipmentForm = document.getElementById('shipment-form');
+            const saveUpdateBtn = document.getElementById('save-update-btn');
+            const clearFormBtn = document.getElementById('clear-form-btn');
+
+            const noPolisiForm = document.getElementById('no-polisi-form');
+            const supirForm = document.getElementById('supir-form');
+            const materialForm = document.getElementById('material-form');
+            const asalForm = document.getElementById('asal-form');
+            const tujuanForm = document.getElementById('tujuan-form');
+
+            const deleteModal = document.getElementById('delete-modal');
+            const messageModal = document.getElementById('message-modal');
+            const messageModalText = document.getElementById('message-modal-text');
+            const applyFilterBtn = document.getElementById('apply-filter-btn');
+            const resetFilterBtn = document.getElementById('reset-filter-btn');
+            const searchInput = document.getElementById('search-input');
+            
+            // --- UTILITY FUNCTIONS ---
+            const saveToLocalStorage = () => {
+                localStorage.setItem('angkutanBatu_shipments', JSON.stringify(shipments));
+                localStorage.setItem('angkutanBatu_origins', JSON.stringify(origins));
+                localStorage.setItem('angkutanBatu_destinations', JSON.stringify(destinations));
+                localStorage.setItem('angkutanBatu_policeNumbers', JSON.stringify(policeNumbers));
+                localStorage.setItem('angkutanBatu_drivers', JSON.stringify(drivers));
+                localStorage.setItem('angkutanBatu_materials', JSON.stringify(materials));
+            };
+            const formatCurrency = (amount) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
+            const formatDateTime = (isoString) => {
+                if (!isoString) return '-';
+                const date = new Date(isoString);
+                return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).replace(/\./g, ':');
+            };
+
+            const showMessage = (text) => {
+                messageModalText.textContent = text;
+                messageModal.classList.add('open');
+            };
+
+            document.getElementById('message-modal-close').addEventListener('click', () => {
+                messageModal.classList.remove('open');
+            });
+
+            const showConfirm = (text, callback) => {
+                document.getElementById('delete-modal-text').textContent = text;
+                deleteModal.classList.add('open');
+                
+                const confirmBtn = document.getElementById('delete-modal-confirm');
+                const cancelBtn = document.getElementById('delete-modal-cancel');
+                
+                const handleConfirm = () => {
+                    callback(true);
+                    deleteModal.classList.remove('open');
+                    confirmBtn.removeEventListener('click', handleConfirm);
+                    cancelBtn.removeEventListener('click', handleCancel);
+                };
+
+                const handleCancel = () => {
+                    callback(false);
+                    deleteModal.classList.remove('open');
+                    confirmBtn.removeEventListener('click', handleConfirm);
+                    cancelBtn.removeEventListener('click', handleCancel);
+                };
+
+                confirmBtn.addEventListener('click', handleConfirm);
+                cancelBtn.addEventListener('click', handleCancel);
+            };
+
+            // --- NAVIGATION ---
+            const showPage = (pageId) => {
+                pageSections.forEach(section => {
+                    section.classList.toggle('active', section.id === pageId);
+                });
+                navLinks.forEach(link => {
+                    link.classList.toggle('bg-gray-700', link.dataset.page === pageId);
+                });
+            };
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const pageId = link.dataset.page;
+                    showPage(pageId);
+                });
+            });
+
+            // --- FORM HANDLING ---
+            const resetShipmentForm = () => {
+                shipmentForm.reset();
+                document.getElementById('shipment-id').value = '';
+                saveUpdateBtn.textContent = 'Simpan';
+                saveUpdateBtn.classList.replace('bg-green-600', 'bg-blue-600');
+                saveUpdateBtn.classList.replace('hover:bg-green-700', 'hover:bg-blue-700');
+            };
+            
+            clearFormBtn.addEventListener('click', resetShipmentForm);
+
+            shipmentForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = document.getElementById('shipment-id').value;
+                const shipmentData = {
+                    id: id || `shipment-${Date.now()}`,
+                    noPolisi: document.getElementById('no-polisi').value,
+                    supir: document.getElementById('supir').value,
+                    asal: document.getElementById('asal').value,
+                    tujuan: document.getElementById('tujuan').value,
+                    jenisMaterial: document.getElementById('jenis-material').value,
+                    tonase: parseFloat(document.getElementById('tonase').value),
+                    kubikasiMuat: parseFloat(document.getElementById('kubikasi-muat').value),
+                    kubikasiBongkar: parseFloat(document.getElementById('kubikasi-bongkar').value),
+                    tglMuat: document.getElementById('tgl-muat').value,
+                    tglBongkar: document.getElementById('tgl-bongkar').value,
+                    hargaAngkutan: parseFloat(document.getElementById('harga-angkutan').value),
+                    hargaMaterial: parseFloat(document.getElementById('harga-material').value),
+                };
+
+                if (id) { // Update
+                    const index = shipments.findIndex(s => s.id === id);
+                    if (index !== -1) {
+                        shipments[index] = shipmentData;
+                    }
+                    showMessage('Data pengiriman berhasil diperbarui!');
+                } else { // Create
+                    shipments.push(shipmentData);
+                    showMessage('Data pengiriman berhasil ditambahkan!');
+                }
+
+                saveToLocalStorage();
+                updateAllViews();
+                showPage('laporan');
+            });
+
+            // --- DATA MANAGEMENT FUNCTIONS ---
+            const showDataTab = (tabId) => {
+                document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+                document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active-tab', 'text-blue-600', 'border-blue-600'));
+                
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+                document.querySelector(`button[data-tab="${tabId}"]`).classList.add('active-tab', 'text-blue-600', 'border-blue-600');
+            };
+
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    showDataTab(e.target.dataset.tab);
+                });
+            });
+
+            const renderList = (containerId, data, deleteFn) => {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                if (data.length === 0) {
+                    container.innerHTML = `<p class="text-gray-500">Belum ada data.</p>`;
+                    return;
+                }
+                data.forEach((item, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center p-3 bg-gray-100 rounded-md';
+                    div.innerHTML = `
+                        <span>${item}</span>
+                        <button class="text-red-500 hover:text-red-700 delete-btn" data-index="${index}"><i class="fas fa-trash-alt"></i></button>
+                    `;
+                    div.querySelector('.delete-btn').addEventListener('click', () => showConfirm('Apakah Anda yakin ingin menghapus data ini?', (confirmed) => {
+                        if (confirmed) {
+                            deleteFn(index);
+                        }
+                    }));
+                    container.appendChild(div);
+                });
+            };
+
+            const populateSelect = (selectId, data) => {
+                const select = document.getElementById(selectId);
+                select.innerHTML = '<option value="">-- Pilih --</option>';
+                data.forEach(item => {
+                    select.innerHTML += `<option value="${item}">${item}</option>`;
+                });
+            };
+            
+            const deleteItem = (array, index) => {
+                array.splice(index, 1);
+                saveToLocalStorage();
+                updateAllViews();
+            };
+
+            noPolisiForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('no-polisi-input');
+                const value = input.value.trim();
+                if (value && !policeNumbers.includes(value)) {
+                    policeNumbers.push(value);
+                    input.value = '';
+                    saveToLocalStorage();
+                    updateAllViews();
+                    showMessage('No. Polisi berhasil ditambahkan!');
+                }
+            });
+            supirForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('supir-input');
+                const value = input.value.trim();
+                if (value && !drivers.includes(value)) {
+                    drivers.push(value);
+                    input.value = '';
+                    saveToLocalStorage();
+                    updateAllViews();
+                    showMessage('Nama supir berhasil ditambahkan!');
+                }
+            });
+            materialForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('material-input');
+                const value = input.value.trim();
+                if (value && !materials.includes(value)) {
+                    materials.push(value);
+                    input.value = '';
+                    saveToLocalStorage();
+                    updateAllViews();
+                    showMessage('Jenis material berhasil ditambahkan!');
+                }
+            });
+            asalForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('asal-input');
+                const value = input.value.trim();
+                if (value && !origins.includes(value)) {
+                    origins.push(value);
+                    input.value = '';
+                    saveToLocalStorage();
+                    updateAllViews();
+                    showMessage('Asal barang berhasil ditambahkan!');
+                }
+            });
+            tujuanForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('tujuan-input');
+                const value = input.value.trim();
+                if (value && !destinations.includes(value)) {
+                    destinations.push(value);
+                    input.value = '';
+                    saveToLocalStorage();
+                    updateAllViews();
+                    showMessage('Tujuan berhasil ditambahkan!');
+                }
+                
+            });
+
+            // --- RENDER VIEWS ---
+            const updateDashboard = () => {
+                const totalPengiriman = shipments.length;
+                const totalTonase = shipments.reduce((sum, s) => sum + (s.tonase || 0), 0);
+                const totalKubikasi = shipments.reduce((sum, s) => sum + (s.kubikasiMuat || 0) + (s.kubikasiBongkar || 0), 0);
+                const totalBiaya = shipments.reduce((sum, s) => sum + (s.hargaAngkutan || 0) + (s.hargaMaterial || 0), 0);
+
+                document.getElementById('total-pengiriman').textContent = totalPengiriman;
+                document.getElementById('total-tonase').textContent = `${totalTonase.toFixed(2)} Ton`;
+                document.getElementById('total-kubikasi').textContent = `${totalKubikasi.toFixed(2)} m³`;
+                document.getElementById('total-biaya').textContent = formatCurrency(totalBiaya);
+
+                const materialSummary = shipments.reduce((acc, s) => {
+                    const material = s.jenisMaterial || 'Lainnya';
+                    if (!acc[material]) {
+                        acc[material] = { count: 0, tonase: 0, kubikasi: 0, biaya: 0 };
+                    }
+                    acc[material].count++;
+                    acc[material].tonase += s.tonase || 0;
+                    acc[material].kubikasi += (s.kubikasiMuat || 0) + (s.kubikasiBongkar || 0);
+                    acc[material].biaya += (s.hargaAngkutan || 0) + (s.hargaMaterial || 0);
+                    return acc;
+                }, {});
+
+                const summaryContainer = document.getElementById('material-summary-container');
+                summaryContainer.innerHTML = '';
+                if (Object.keys(materialSummary).length === 0) {
+                    summaryContainer.innerHTML = `<p class="text-gray-500">Belum ada data pengiriman.</p>`;
+                    return;
+                }
+                
+                Object.entries(materialSummary).forEach(([material, data]) => {
+                    const div = document.createElement('div');
+                    div.className = 'p-4 border rounded-lg';
+                    div.innerHTML = `
+                        <h4 class="font-bold text-lg">${material}</h4>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 text-sm">
+                            <p><strong>Pengiriman:</strong> ${data.count}</p>
+                            <p><strong>Tonase:</strong> ${data.tonase.toFixed(2)} Ton</p>
+                            <p><strong>Kubikasi:</strong> ${data.kubikasi.toFixed(2)} m³</p>
+                            <p><strong>Total Biaya:</strong> ${formatCurrency(data.biaya)}</p>
+                        </div>
+                    `;
+                    summaryContainer.appendChild(div);
+                });
+            };
+
+            const renderReports = (filteredShipments = shipments) => {
+                const container = document.getElementById('laporan-container');
+                container.innerHTML = '';
+
+                if (filteredShipments.length === 0) {
+                    container.innerHTML = `<p class="text-gray-500 bg-white p-6 rounded-xl shadow-md">Tidak ada data yang cocok dengan kriteria filter.</p>`;
+                    return;
+                }
+
+                const groupedByTujuan = filteredShipments.reduce((acc, s) => {
+                    const tujuan = s.tujuan || 'Tanpa Tujuan';
+                    if (!acc[tujuan]) acc[tujuan] = [];
+                    acc[tujuan].push(s);
+                    return acc;
+                }, {});
+
+                Object.entries(groupedByTujuan).forEach(([tujuan, shipmentsInTujuan]) => {
+                    const tujuanContainer = document.createElement('div');
+                    
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'flex items-center justify-between mb-4';
+                    headerDiv.innerHTML = `
+                        <h3 class="text-2xl font-bold border-b-2 pb-2 border-blue-500">Tujuan: ${tujuan}</h3>
+                        <div class="flex space-x-2">
+                            <button class="export-excel-btn px-3 py-1 bg-green-600 text-white rounded-md text-sm hover:bg-green-700 transition-colors" data-tujuan="${tujuan}"><i class="fas fa-file-excel mr-1"></i>Excel</button>
+                            <button class="export-pdf-btn px-3 py-1 bg-red-600 text-white rounded-md text-sm hover:bg-red-700 transition-colors" data-tujuan="${tujuan}"><i class="fas fa-file-pdf mr-1"></i>PDF</button>
+                        </div>
+                    `;
+                    tujuanContainer.appendChild(headerDiv);
+
+                    const groupedByMaterial = shipmentsInTujuan.reduce((acc, s) => {
+                        const material = s.jenisMaterial || 'Lainnya';
+                        if (!acc[material]) acc[material] = [];
+                        acc[material].push(s);
+                        return acc;
+                    }, {});
+
+                    Object.entries(groupedByMaterial).forEach(([material, data]) => {
+                        const materialContainer = document.createElement('div');
+                        materialContainer.className = 'mb-8';
+                        
+                        const totalTonase = data.reduce((sum, s) => sum + (s.tonase || 0), 0);
+                        const totalKubikasiMuat = data.reduce((sum, s) => sum + (s.kubikasiMuat || 0), 0);
+                        const totalKubikasiBongkar = data.reduce((sum, s) => sum + (s.kubikasiBongkar || 0), 0);
+                        const totalHargaAngkutan = data.reduce((sum, s) => sum + (s.hargaAngkutan || 0), 0);
+                        const totalHargaMaterial = data.reduce((sum, s) => sum + (s.hargaMaterial || 0), 0);
+
+                        const tableHTML = `
+                            <h4 class="text-xl font-semibold mb-3">Material: ${material}</h4>
+                            <div class="bg-white p-4 rounded-xl shadow-md overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                    <thead class="bg-gray-100">
+                                        <tr>
+                                            ${['No. Pol', 'Supir', 'Asal', 'Tgl Muat', 'Tgl Bongkar', 'Tonase', 'Kubikasi Muat', 'Kubikasi Bongkar', 'Harga Angkutan', 'Harga Material', 'Aksi'].map(h => `<th class="p-3">${h}</th>`).join('')}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${data.map(s => `
+                                            <tr class="border-b hover:bg-gray-50">
+                                                <td class="p-3 font-medium">${s.noPolisi}</td>
+                                                <td class="p-3">${s.supir}</td>
+                                                <td class="p-3">${s.asal}</td>
+                                                <td class="p-3">${formatDateTime(s.tglMuat)}</td>
+                                                <td class="p-3">${formatDateTime(s.tglBongkar)}</td>
+                                                <td class="p-3">${s.tonase.toFixed(2)}</td>
+                                                <td class="p-3">${(s.kubikasiMuat || 0).toFixed(2)}</td>
+                                                <td class="p-3">${(s.kubikasiBongkar || 0).toFixed(2)}</td>
+                                                <td class="p-3">${formatCurrency(s.hargaAngkutan)}</td>
+                                                <td class="p-3">${formatCurrency(s.hargaMaterial)}</td>
+                                                <td class="p-3">
+                                                    <div class="flex space-x-2">
+                                                        <button class="edit-btn text-blue-500 hover:text-blue-700" data-id="${s.id}"><i class="fas fa-edit"></i></button>
+                                                        <button class="delete-shipment-btn text-red-500 hover:text-red-700" data-id="${s.id}"><i class="fas fa-trash-alt"></i></button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                    <tfoot class="bg-gray-200 font-bold">
+                                        <tr>
+                                            <td class="p-3 text-right" colspan="5">TOTAL</td>
+                                            <td class="p-3">${totalTonase.toFixed(2)}</td>
+                                            <td class="p-3">${totalKubikasiMuat.toFixed(2)}</td>
+                                            <td class="p-3">${totalKubikasiBongkar.toFixed(2)}</td>
+                                            <td class="p-3">${formatCurrency(totalHargaAngkutan)}</td>
+                                            <td class="p-3">${formatCurrency(totalHargaMaterial)}</td>
+                                            <td class="p-3"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        `;
+                        materialContainer.innerHTML = tableHTML;
+                        tujuanContainer.appendChild(materialContainer);
+                    });
+                    container.appendChild(tujuanContainer);
+                });
+
+                document.querySelectorAll('.edit-btn').forEach(btn => btn.addEventListener('click', () => editShipment(btn.dataset.id)));
+                document.querySelectorAll('.delete-shipment-btn').forEach(btn => btn.addEventListener('click', () => deleteShipment(btn.dataset.id)));
+                document.querySelectorAll('.export-excel-btn').forEach(btn => btn.addEventListener('click', () => exportToExcel(btn.dataset.tujuan, filteredShipments)));
+                document.querySelectorAll('.export-pdf-btn').forEach(btn => btn.addEventListener('click', () => exportToPdf(btn.dataset.tujuan, filteredShipments)));
+            };
+            
+            const editShipment = (id) => {
+                const shipment = shipments.find(s => s.id === id);
+                if (!shipment) return;
+
+                document.getElementById('shipment-id').value = shipment.id;
+                document.getElementById('no-polisi').value = shipment.noPolisi;
+                document.getElementById('supir').value = shipment.supir;
+                document.getElementById('asal').value = shipment.asal;
+                document.getElementById('tujuan').value = shipment.tujuan;
+                document.getElementById('jenis-material').value = shipment.jenisMaterial;
+                document.getElementById('tonase').value = shipment.tonase;
+                document.getElementById('kubikasi-muat').value = shipment.kubikasiMuat;
+                document.getElementById('kubikasi-bongkar').value = shipment.kubikasiBongkar;
+                document.getElementById('tgl-muat').value = shipment.tglMuat;
+                document.getElementById('tgl-bongkar').value = shipment.tglBongkar;
+                document.getElementById('harga-angkutan').value = shipment.hargaAngkutan;
+                document.getElementById('harga-material').value = shipment.hargaMaterial;
+
+                saveUpdateBtn.textContent = 'Update';
+                saveUpdateBtn.classList.replace('bg-blue-600', 'bg-green-600');
+                saveUpdateBtn.classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+                showPage('input-data');
+            };
+
+            const deleteShipment = (id) => {
+                showConfirm('Apakah Anda yakin ingin menghapus data pengiriman ini?', (confirmed) => {
+                    if (confirmed) {
+                        shipments = shipments.filter(s => s.id !== id);
+                        saveToLocalStorage();
+                        updateAllViews();
+                        showMessage('Data pengiriman berhasil dihapus!');
+                    }
+                });
+            };
+
+            // --- EXPORT FUNCTIONS ---
+            const exportToExcel = (tujuan, dataToExport = shipments) => {
+                dataToExport = dataToExport.filter(s => s.tujuan === tujuan);
+                if (dataToExport.length === 0) {
+                    showMessage("Tidak ada data untuk diekspor ke Excel.");
+                    return;
+                }
+
+                const wb = XLSX.utils.book_new();
+                const borderStyle = {
+                    top: { style: "thin" },
+                    bottom: { style: "thin" },
+                    left: { style: "thin" },
+                    right: { style: "thin" }
+                };
+
+                // 1. Sheet Ringkasan
+                const totalTonaseAll = dataToExport.reduce((sum, s) => sum + (s.tonase || 0), 0);
+                const totalKubikasiAll = dataToExport.reduce((sum, s) => sum + (s.kubikasiMuat || 0) + (s.kubikasiBongkar || 0), 0);
+                const totalBiayaAll = dataToExport.reduce((sum, s) => sum + (s.hargaAngkutan || 0) + (s.hargaMaterial || 0), 0);
+
+                const ws_summary_data = [
+                    ["Ringkasan Laporan Pengiriman"],
+                    [`Tujuan: ${tujuan}`],
+                    [],
+                    ["Total Pengiriman", "Total Tonase", "Total Kubikasi", "Total Biaya"],
+                    [
+                        dataToExport.length,
+                        totalTonaseAll,
+                        totalKubikasiAll,
+                        totalBiayaAll
+                    ]
+                ];
+                const ws_summary = XLSX.utils.aoa_to_sheet(ws_summary_data);
+
+                // Apply borders and styling to summary table
+                for(let R = 3; R < ws_summary_data.length; ++R) {
+                    for(let C = 0; C < ws_summary_data[R].length; ++C) {
+                        const cell_address = XLSX.utils.encode_cell({c:C, r:R});
+                        if (!ws_summary[cell_address]) ws_summary[cell_address] = {};
+                        ws_summary[cell_address].s = { border: borderStyle };
+                    }
+                }
+                
+                const headerStyle = { font: { bold: true }, border: borderStyle };
+                ['A4', 'B4', 'C4', 'D4'].forEach(cell => { ws_summary[cell].s = headerStyle; });
+
+                ws_summary['!cols'] = [ {wch: 25}, {wch: 20}, {wch: 20}, {wch: 20} ];
+                XLSX.utils.book_append_sheet(wb, ws_summary, "Ringkasan");
+                
+                const groupedByMaterial = dataToExport.reduce((acc, s) => {
+                    const material = s.jenisMaterial || 'Lainnya';
+                    if (!acc[material]) acc[material] = [];
+                    acc[material].push(s);
+                    return acc;
+                }, {});
+
+                // 2. Sheet per Jenis Material
+                Object.entries(groupedByMaterial).forEach(([material, data]) => {
+                    const tableHeaders = ['No. Polisi', 'Nama Supir', 'Asal Barang', 'Tgl Muat', 'Tgl Bongkar', 'Tonase (Ton)', 'Kubikasi Muat (m³)', 'Kubikasi Bongkar (m³)', 'Harga Angkutan', 'Harga Material'];
+                    const mappedData = data.map(s => ([
+                        s.noPolisi, s.supir, s.asal,
+                        formatDateTime(s.tglMuat), formatDateTime(s.tglBongkar),
+                        s.tonase, s.kubikasiMuat, s.kubikasiBongkar,
+                        s.hargaAngkutan, s.hargaMaterial,
+                    ]));
+                    
+                    const totalTonase = data.reduce((sum, s) => sum + (s.tonase || 0), 0);
+                    const totalKubikasiMuat = data.reduce((sum, s) => sum + (s.kubikasiMuat || 0), 0);
+                    const totalKubikasiBongkar = data.reduce((sum, s) => sum + (s.kubikasiBongkar || 0), 0);
+                    const totalHargaAngkutan = data.reduce((sum, s) => sum + (s.hargaAngkutan || 0), 0);
+                    const totalHargaMaterial = data.reduce((sum, s) => sum + (s.hargaMaterial || 0), 0);
+                    
+                    const ws_data = [
+                        [`Laporan Pengiriman Material: ${material}`],
+                        [],
+                        tableHeaders,
+                        ...mappedData,
+                        ['TOTAL', '', '', '', '', totalTonase.toFixed(2), totalKubikasiMuat.toFixed(2), totalKubikasiBongkar.toFixed(2), formatCurrency(totalHargaAngkutan), formatCurrency(totalHargaMaterial)]
+                    ];
+                    
+                    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+                    
+                    // Apply font and borders
+                    for(let R = 2; R < ws_data.length; ++R) {
+                        for(let C = 0; C < ws_data[R].length; ++C) {
+                            const cell_address = XLSX.utils.encode_cell({c:C, r:R});
+                            if (!ws[cell_address]) ws[cell_address] = {};
+
+                            // Apply borders to all cells in the table
+                            ws[cell_address].s = { border: borderStyle };
+                            
+                            // Apply additional styling to header and footer
+                            if (R === 2) { // Header row
+                                ws[cell_address].s.font = { bold: true };
+                                ws[cell_address].s.fill = { fgColor: { rgb: "E5E7EB" } }; // Light gray background
+                            } else if (R === ws_data.length - 1) { // Total row
+                                ws[cell_address].s.font = { bold: true };
+                                if (C === 0) ws[cell_address].s.alignment = { horizontal: 'right' };
+                            }
+                        }
+                    }
+
+                    ws['!cols'] = [ {wch:12}, {wch:20}, {wch:15}, {wch:20}, {wch:20}, {wch:10}, {wch:10}, {wch:10}, {wch:15}, {wch:15} ];
+                    XLSX.utils.book_append_sheet(wb, ws, material.substring(0, 31));
+                });
+
+                XLSX.writeFile(wb, `Laporan_${tujuan.replace(/ /g, '_')}.xlsx`);
+            };
+
+            const exportToPdf = (tujuan, dataToExport = shipments) => {
+                dataToExport = dataToExport.filter(s => s.tujuan === tujuan);
+                if (dataToExport.length === 0) return;
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape' });
+                
+                doc.setFontSize(18);
+                doc.text(`Laporan Pengiriman - Tujuan: ${tujuan}`, 14, 22);
+
+                const groupedByMaterial = dataToExport.reduce((acc, s) => {
+                    const material = s.jenisMaterial || 'Lainnya';
+                    if (!acc[material]) acc[material] = [];
+                    acc[material].push(s);
+                    return acc;
+                }, {});
+
+                let finalY = 30;
+
+                Object.entries(groupedByMaterial).forEach(([material, data]) => {
+                    if (finalY > 180) { // Check if new page is needed
+                        doc.addPage();
+                        finalY = 22;
+                    }
+                    doc.setFontSize(14);
+                    doc.text(`Material: ${material}`, 14, finalY);
+
+                    const tableHeaders = ['No. Pol', 'Supir', 'Asal', 'Tgl Muat', 'Tgl Bongkar', 'Tonase', 'Kubikasi Muat', 'Kubikasi Bongkar', 'Harga Angkutan', 'Harga Material'];
+                    const tableBody = data.map(s => [
+                        s.noPolisi, s.supir, s.asal,
+                        formatDateTime(s.tglMuat), formatDateTime(s.tglBongkar),
+                        s.tonase.toFixed(2), (s.kubikasiMuat || 0).toFixed(2), (s.kubikasiBongkar || 0).toFixed(2),
+                        formatCurrency(s.hargaAngkutan), formatCurrency(s.hargaMaterial),
+                    ]);
+                    
+                    const totalTonase = data.reduce((sum, s) => sum + (s.tonase || 0), 0);
+                    const totalKubikasiMuat = data.reduce((sum, s) => sum + (s.kubikasiMuat || 0), 0);
+                    const totalKubikasiBongkar = data.reduce((sum, s) => sum + (s.kubikasiBongkar || 0), 0);
+                    const totalHargaAngkutan = data.reduce((sum, s) => sum + (s.hargaAngkutan || 0), 0);
+                    const totalHargaMaterial = data.reduce((sum, s) => sum + (s.hargaMaterial || 0), 0);
+
+                    const tableFoot = [[
+                        { content: 'TOTAL', colSpan: 5, styles: { fontStyle: 'bold', halign: 'right' } },
+                        { content: totalTonase.toFixed(2), styles: { fontStyle: 'bold' } },
+                        { content: totalKubikasiMuat.toFixed(2), styles: { fontStyle: 'bold' } },
+                        { content: totalKubikasiBongkar.toFixed(2), styles: { fontStyle: 'bold' } },
+                        { content: formatCurrency(totalHargaAngkutan), styles: { fontStyle: 'bold' } },
+                        { content: formatCurrency(totalHargaMaterial), styles: { fontStyle: 'bold' } }
+                    ]];
+
+                    doc.autoTable({
+                        startY: finalY + 5,
+                        head: [tableHeaders],
+                        body: tableBody,
+                        foot: tableFoot,
+                        theme: 'grid',
+                        headStyles: { fillColor: [41, 128, 185] },
+                        footStyles: { fillColor: [224, 224, 224], textColor: 0, fontStyle: 'bold' },
+                    });
+
+                    finalY = doc.lastAutoTable.finalY + 15;
+                });
+                
+                doc.save(`Laporan_${tujuan.replace(/ /g, '_')}.pdf`);
+            };
+
+            const filterReports = () => {
+                const filterTglAwal = document.getElementById('filter-tgl-awal').value;
+                const filterTglAkhir = document.getElementById('filter-tgl-akhir').value;
+                const filterMaterial = document.getElementById('filter-jenis-material').value;
+                const filterTujuan = document.getElementById('filter-tujuan').value;
+
+                let filtered = shipments;
+
+                if (filterTglAwal) {
+                    filtered = filtered.filter(s => new Date(s.tglMuat) >= new Date(filterTglAwal));
+                }
+                if (filterTglAkhir) {
+                    filtered = filtered.filter(s => new Date(s.tglMuat) <= new Date(filterTglAkhir));
+                }
+                if (filterMaterial) {
+                    filtered = filtered.filter(s => s.jenisMaterial === filterMaterial);
+                }
+                if (filterTujuan) {
+                    filtered = filtered.filter(s => s.tujuan === filterTujuan);
+                }
+
+                renderReports(filtered);
+            };
+
+            const resetFilters = () => {
+                document.getElementById('filter-tgl-awal').value = '';
+                document.getElementById('filter-tgl-akhir').value = '';
+                document.getElementById('filter-jenis-material').value = '';
+                document.getElementById('filter-tujuan').value = '';
+                renderReports(shipments);
+            };
+
+            const searchReports = () => {
+                const searchTerm = searchInput.value.toLowerCase();
+                const filteredBySearch = shipments.filter(s => {
+                    return (
+                        s.noPolisi.toLowerCase().includes(searchTerm) ||
+                        s.supir.toLowerCase().includes(searchTerm) ||
+                        s.jenisMaterial.toLowerCase().includes(searchTerm)
+                    );
+                });
+                renderReports(filteredBySearch);
+            };
+
+            applyFilterBtn.addEventListener('click', filterReports);
+            resetFilterBtn.addEventListener('click', resetFilters);
+            searchInput.addEventListener('input', searchReports);
+
+            const populateFilterOptions = () => {
+                const uniqueMaterials = [...new Set(materials)];
+                const uniqueDestinations = [...new Set(destinations)];
+
+                const materialFilterSelect = document.getElementById('filter-jenis-material');
+                materialFilterSelect.innerHTML = '<option value="">Semua Material</option>';
+                uniqueMaterials.forEach(m => {
+                    materialFilterSelect.innerHTML += `<option value="${m}">${m}</option>`;
+                });
+
+                const tujuanFilterSelect = document.getElementById('filter-tujuan');
+                tujuanFilterSelect.innerHTML = '<option value="">Semua Tujuan</option>';
+                uniqueDestinations.forEach(d => {
+                    tujuanFilterSelect.innerHTML += `<option value="${d}">${d}</option>`;
+                });
+            };
+
+            const updateAllViews = () => {
+                renderList('no-polisi-list', policeNumbers, (index) => deleteItem(policeNumbers, index));
+                renderList('supir-list', drivers, (index) => deleteItem(drivers, index));
+                renderList('material-list', materials, (index) => deleteItem(materials, index));
+                renderList('asal-list', origins, (index) => deleteItem(origins, index));
+                renderList('tujuan-list', destinations, (index) => deleteItem(destinations, index));
+
+                populateSelect('no-polisi', policeNumbers);
+                populateSelect('supir', drivers);
+                populateSelect('jenis-material', materials);
+                populateSelect('asal', origins);
+                populateSelect('tujuan', destinations);
+                
+                updateDashboard();
+                populateFilterOptions();
+                renderReports();
+            };
+
+            const init = () => {
+                updateAllViews();
+                showPage('dashboard');
+            };
+
+            init();
+        });
+    </script>
+</body>
+</html>
